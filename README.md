@@ -49,3 +49,7 @@ To publish on Cloudflare, with a free account:
 | Saturn, Uranus, Neptune | No ground, but a hot-gas balloon could float there | Staying up |
 
 The numbers and sources are on each planet's flight plan, under "Could we really do this?".
+
+## License
+
+Copyright (C) 2026 forty2Josh. Licensed under the [GNU General Public License, version 3](LICENSE).

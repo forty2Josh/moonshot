@@ -2,6 +2,7 @@
   "name": "moonshot",
   "version": "1.0.0",
   "private": true,
+  "license": "GPL-3.0-only",
   "type": "module",
   "description": "Fly from Earth orbit to the Moon and the other planets, wherever they really are",
   "scripts": { "test": "node --test test/*.test.js", "fly": "node bin/fly.js", "build": "node tools/build-site.js" },
