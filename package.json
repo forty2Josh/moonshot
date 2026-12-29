@@ -1,0 +1,9 @@
+{
+  "name": "moonshot",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Fly from Earth orbit to a landing on the Moon, wherever the Moon really is",
+  "scripts": { "test": "node --test", "fly": "node bin/fly.js" },
+  "engines": { "node": ">=20" }
+}
