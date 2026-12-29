@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moonshot</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<section class="view" aria-label="Out of the window">
+  <canvas id="space" role="img" aria-label="View from the spacecraft"></canvas>
+  <canvas id="ground" role="img" aria-label="The landing, seen from the side" hidden></canvas>
+  <p id="label"></p>
+  <dl id="readouts"></dl>
+  <div id="fly" hidden>
+    <button type="button" data-hold="left" aria-label="Lean left">◀</button>
+    <button type="button" data-hold="up" aria-label="Descend more slowly">▲</button>
+    <button type="button" data-hold="down" aria-label="Descend faster">▼</button>
+    <button type="button" data-hold="right" aria-label="Lean right">▶</button>
+  </div>
+  <div id="bar" hidden>
+    <button type="button" id="pause">Pause</button>
+    <button type="button" id="next">Next event</button>
+    <label>Pace <select id="pace"><option value="0.4">Slow</option><option value="1" selected>Normal</option><option value="3">Fast</option></select></label>
+    <label id="lookbox">Look at <select id="look"></select></label>
+    <button type="button" id="skip" hidden>Don’t brake, go home</button>
+    <button type="button" id="take" hidden>Fly it myself</button>
+  </div>
+</section>
+<aside class="sheet">
+  <header><h1>Flight plan</h1><p id="clock"></p></header>
+  <form id="setup">
+    <label for="dest">Destination</label><select id="dest"></select>
+    <label for="when">Leave Earth orbit</label><input id="when" type="datetime-local" required>
+    <p id="hint"></p>
+    <div class="row"><button type="submit" id="go">Find a path</button><button type="button" id="better">Next good date</button></div>
+  </form>
+  <canvas id="chart" role="img" aria-label="Chart of the flight"></canvas>
+  <p id="status" role="status"></p>
+  <button type="button" id="launch" hidden>Launch</button>
+  <ol id="log"></ol>
+  <dl id="summary"></dl>
+  <details id="math" hidden><summary>The math</summary><div></div></details>
+  <div id="extra"></div>
+</aside>
+<script src="src/ephemeris.js"></script>
+<script src="src/orbit.js"></script>
+<script src="src/plan.js"></script>
+<script src="src/terrain.js"></script>
+<script src="src/lander.js"></script>
+<script src="src/mission.js"></script>
+<script src="src/window.js"></script>
+<script src="src/ground.js"></script>
+<script src="src/paper.js"></script>
+<script src="src/moon-flight.js"></script>
+<script src="src/app.js"></script>
+</body>
+</html>
