@@ -39,6 +39,7 @@
   <form id="setup">
     <label for="dest">Destination</label><select id="dest"></select>
     <label for="when">Leave Earth orbit</label><input id="when" type="datetime-local" required>
+    <label for="how" id="howbox">Supplies</label><select id="how"><option value="one">Carried with the crew</option><option value="ahead">Sent ahead first</option></select>
     <p id="hint"></p>
     <div class="row"><button type="submit" id="go">Find a path</button><button type="button" id="better">Next good date</button></div>
   </form>
@@ -61,11 +62,13 @@
 <script src="src/descent.js"></script>
 <script src="src/worlds.js"></script>
 <script src="src/burns.js"></script>
+<script src="src/fleet.js"></script>
 <script src="src/window.js"></script>
 <script src="src/ground.js"></script>
 <script src="src/map.js"></script>
 <script src="src/paper.js"></script>
 <script src="src/moon-flight.js"></script>
+<script src="src/supply.js"></script>
 <script src="src/planet-flight.js"></script>
 <script src="src/app.js"></script>
 </body>

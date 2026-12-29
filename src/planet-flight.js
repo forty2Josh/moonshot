@@ -55,6 +55,8 @@
     return { r, area, heat: (area * (w.gasT - w.airT)) / 1e6, skin: (area * 0.2) / 1000 }; // MW at 1 W/m²K; tonnes at 0.2 kg/m²
   }
 
+  M.camp = venusCamp;
+
   function verdict(w, trip, b) {
     const comeHome = () => {
       const chem = b.home(KEEP), nuke = b.home(NUKE), fus = b.home(FUSION);
@@ -68,7 +70,7 @@
         ['Does it add up?', `${num(b.lander)} t needs a balloon ${num(q.r * 2)} m across (${num(w.volume / 1e6, 2)} million m³, with 35% to spare). It loses about ${num(q.heat)} MW of heat, assuming a double wall that leaks 1 W/m² per degree. The skin would weigh ${num(q.skin)} t at 200 g/m². So the lift works; nobody has built the balloon, or a flying reactor that size.`],
       ];
     };
-    const launch = `${tonnes(b.now)} leaving Earth orbit with chemical engines, or ${tankers(b.now)} launches of 100 t each.`;
+    const launch = `${tonnes(b.now)} leaving Earth orbit in one ship with chemical engines, or ${tankers(b.now)} launches of 100 t each.`;
     const V = {
       mercury: () => ({ level: 'Possible, but absurdly heavy', src: ['ntr', 'orbits'], rows: [
         ['The obstacle', `Fuel. There’s no air to brake against, so stopping takes ${b.brake.toFixed(1)} km/s of engine burn, and landing takes 3 more. That means ${launch}`],
@@ -98,11 +100,15 @@
   }
 
   // ---- The flight ---------------------------------------------------------
-  async function planetFlight(dest, epoch, progress = () => {}) {
+  async function planetFlight(dest, epoch, progress = () => {}, ahead = false) {
     const w = M.worlds.find((x) => x.id === dest.id), breathe = () => new Promise((r) => setTimeout(r, 20));
     progress(`Trying launch dates for ${w.name}…`); await breathe();
-    const trip = M.bestTrip(w, epoch);
-    if (!trip) return { ok: false };
+    const solo = M.bestTrip(w, epoch);
+    if (!solo) return { ok: false };
+    progress('Working out the supply ships…'); await breathe();
+    const fleet = M.fleet.plan(w, solo, epoch);
+    if (!fleet) return { ok: false };
+    const trip = ahead ? fleet.crew.trip : solo, supply = ahead ? fleet.supply : null, crewMass = ahead ? fleet.crew.mass : fleet.one.mass;
     progress('Flying the descent…'); await breathe();
     M.arrive(w, trip);
     const seed = Math.floor(trip.leave / DAY) % 9973, probe = M.descent.create(w, seed);
@@ -115,7 +121,7 @@
     while (!probe.landed && probe.t < 60000) { if (probe.phase !== phase) { phase = probe.phase; turns.push({ phase, t: probe.t, h: probe.h, v: Math.hypot(probe.vs, probe.vh) }); } if (probe.t >= mark) { track.push([probe.t, probe.s, probe.h, probe.felt / G0, kindOf(probe.phase)]); mark = probe.t + (kindOf(probe.phase) === 'drift' && probe.t - (probe.opened ?? probe.t) > 40 ? 8 : 1); } const kind = kindOf(probe.phase); M.descent.step(probe, 0.1); if (!probe.landed) peaks[kind] = Math.max(peaks[kind] ?? 0, probe.felt / G0); }
     const plan = w.plan, tArr = trip.days * DAY, R = w.R;
 
-    const go = (w.go = M.burnAway(M.PARK, trip.vOut, M.MU_E, CHEM)), stop = (w.stop = w.airless ? M.burnInto(R + 100, trip.vIn, w.mu, KEEP) : null);
+    const { go, stop } = Object.assign(w, (ahead ? fleet.crew : fleet.one).burns);
     // Arrival: work out the final hyperbola flat, then tilt it to match the direction we come from
     const r0 = R + (w.airless ? 100 : w.top), v0 = Math.sqrt(trip.vIn ** 2 + (2 * w.mu) / r0), dive = w.airless ? 0 : plan.into.angle * RAD;
     const flatR = stop ? [stop.start[1], stop.start[2], 0] : [r0, 0, 0], flatV = stop ? [stop.start[3], stop.start[4], 0] : [-v0 * Math.sin(dive), v0 * Math.cos(dive), 0], back = norm(M.coast(flatR, flatV, -60 * DAY, w.mu).v);
@@ -156,20 +162,28 @@
     ];
     const says = { braking: ['Light the engines', (e) => `${num(e.v)} m/s to lose, ${num(e.h / 1000, 1)} km up`], chute: ['Open the parachutes', (e) => `${num(e.v)} m/s, ${num(e.h / 1000)} km up`], float: ['Fill the balloon', (e) => `Falling at ${num(e.v)} m/s`], approach: ['Pick a landing spot', (e) => `${num(e.h)} m up`] };
     if (w.airless) events.push({ t: tDescent - period / 2, clock: minutes(tDescent - period / 2 - tArr), label: 'Lower the orbit to 20 km', detail: 'Half an orbit before landing' });
+    if (supply) {
+      events.unshift({ t: -900, clock: date(supply.leave), label: supply.ion ? 'The ion tug sets off' : supply.count > 1 ? `${supply.count} supply ships set off` : 'The supply ship sets off', detail: `${M.supply.CARGO[w.id]}, ${tonnes({ mass: supply.each })}${supply.count > 1 ? ' each' : ''} leaving Earth orbit` },
+        { t: -900, clock: date(supply.arrive), label: `Supplies reach ${w.name}`, detail: w.id === 'mars' ? 'The oxygen plant starts filling the rocket home' : supply.ion ? 'The lander waits in orbit' : 'Only if this works does the crew leave' });
+      if (w.airless) events.push({ t: tOrbit + period * 0.5, clock: minutes(tOrbit + period * 0.5 - tArr), label: 'Meet the waiting lander', detail: 'The crew’s cabin moves across' });
+    }
+    if (w.airless) events.sort((p, q) => p.t - q.t);
     for (const e of turns) if (says[e.phase]) events.push({ t: tDescent + e.t, clock: minutes(tDescent + e.t - tArr), label: says[e.phase][0], detail: says[e.phase][1](e) });
 
     const b = budget(w, trip, probe);
     b.left = M.descent.fuelLeft(probe); b.g = peaks.air ?? b.g; b.entryTime = plan.into?.l.t ?? 0;
     const v = verdict(w, trip, b), limit = LIMITS[w.id](w, b, trip), late = trip.leave + tArr > Date.UTC(2050, 0, 1) / 1000, rest = probe.h / 1000;
-    const extra = `<section class="verdict"><h2>Could we really do this?</h2><p class="level">${v.level}</p><h3>Limiting factor: ${limit[0].toLowerCase()}</h3><p>${limit[1]}</p>${v.rows.map(([a, x]) => `<h3>${a}</h3><p>${x}</p>`).join('')}
-      <h3>What’s assumed</h3><p>Stasis, which doesn’t exist yet. 20 t delivered. There are no flybys, and the air and vehicles are approximate.${late ? ' Arrival is after 2050, past the range these orbit formulas were fitted to.' : ''}</p>
+    const extra = `${M.supply.section(w, fleet, ahead)}<section class="verdict"><h2>Could we really do this?</h2><p class="level">${v.level}</p><h3>Limiting factor: ${limit[0].toLowerCase()}</h3><p>${limit[1]}</p>${v.rows.map(([a, x]) => `<h3>${a}</h3><p>${x}</p>`).join('')}
+      ${ahead ? '<p>These figures are for one ship on the crew’s dates. The section above has the ones with supplies sent first.</p>' : ''}<h3>What’s assumed</h3><p>Stasis, which doesn’t exist yet. 20 t delivered. There are no flybys, and the air and vehicles are approximate.${late ? ' Arrival is after 2050, past the range these orbit formulas were fitted to.' : ''}</p>
       <p class="sources">Sources: ${v.src.map((s) => link(...SRC[s])).join(' · ')}</p></section>`;
     const math = [
       ['Finding the date', 'r₁, r₂, Δt → v₁, v₂ (Lambert’s problem)', `${num(trip.tries)} combinations of launch date and flight time. The chart shows them all; dark is cheap.`],
       ['Leaving Earth', `Δv = √(v∞² + 2μ/r) − √(μ/r) = ${trip.dv.toFixed(2)} km/s`, `v∞ = ${trip.vOut.toFixed(2)} km/s is the speed left over once free of Earth. A real burn takes ${minutes(go.time).slice(1)} and climbs as it goes, which costs a little more: ${go.dv.toFixed(2)} km/s.`],
-      ['How big a rocket', `m₀/m₁ = e^(Δv / g₀·Isp) → ${tonnes(b.now)}`, `${b.now ? `${b.now.stages} stage${b.now.stages > 1 ? 's' : ''}, ` : ''}hydrogen and oxygen at 450 s, tanks 8% of the fuel, carrying a ${num(b.lander)} t lander.`],
+      ['How big a rocket', `m₀/m₁ = e^(Δv / g₀·Isp) → ${tonnes({ mass: crewMass })}`, ahead && w.airless ? `Hydrogen and oxygen at 450 s, tanks 8% of the fuel, carrying a ${M.fleet.CABIN} t cabin and the fuel to stop it. The lander is already there.` : `${b.now ? `${b.now.stages} stage${b.now.stages > 1 ? 's' : ''}, ` : ''}hydrogen and oxygen at 450 s, tanks 8% of the fuel, carrying a ${num(b.lander)} t lander.`],
       ['Arriving', `v = √(v∞² + 2μ/r) = ${v0.toFixed(1)} km/s`, w.spin ? `The air turns at ${w.spin.toFixed(1)} km/s. Arriving along with it leaves ${w.entrySpeed.toFixed(1)}.` : ''],
     ];
+    if (supply?.ion) math.push(['The ion tug', `Δv = ${supply.out.toFixed(1)} + √(v₁² + v₂² − 2v₁v₂·cos(½πi)) + ${supply.down.toFixed(1)} = ${supply.dv.toFixed(1)} km/s`, `A gentle push needs far more speed change than a sharp one. But at 3,000 s of specific impulse, ${num(supply.fuel)} t of fuel moves ${num(supply.cargo)} t of cargo. One megawatt of electricity at 60% efficiency takes ${span(supply.days)} to use it up. The middle term is Edelbaum’s formula.`]);
+    if (fleet.one.build) math.push(['Filling up in orbit', 'stock → stock × 0.999⁷ + 100 t, once a week', `${fleet.one.build.launches} launches to reach ${tonnes({ mass: fleet.one.mass })}.`]);
     if (w.air) math.push(['Braking in the air', 'D = ½ρv²·C_D·A,  q = k·√(ρ/r)·v³', `Peak ${b.g.toFixed(1)} g and ${num(b.heat)} W/cm². Entry angle ${plan.into.angle}°, the gentlest of those tried. Heating counts only hot gas flowing past, not its glow.`]);
     if (w.floats) math.push(['Floating', 'ρ·V·(1 − T_out/T_in) = m', `${w.air[0][1]} kg/m³ outside, ${w.airT} K against ${w.gasT} K inside: ${num(w.volume / 1e6, 2)} million m³.`]);
     else if (w.sinks) math.push(['Landing', `v = √(2mg / ρ·C_D·A) = ${probe.landed.down.toFixed(1)} m/s`, 'The surface air is 65 kg/m³, over fifty times Earth’s.']);
@@ -182,21 +196,21 @@
     for (const kind of ['air', 'drift', 'engine']) { const q = track.filter((p) => p[4] === kind); if (q.length > 1) legs.push([kind, NAME[kind], q.at(-1)[0] - q[0][0], peaks[kind]]); }
     const looks = [['auto', 'Best view'], ['map', 'Solar system map'], ['planet', w.name], ['earth', 'Earth'], ['ahead', 'Straight ahead']];
     const flight = {
-      ok: true, name: w.name, world: w, trip, epoch: trip.leave, t0: -900, tDescent, site, phase: { lit: 0.5 }, events, math, extra, looks, model: M.descent, probe, budget: b,
+      ok: true, name: w.name, world: w, trip, epoch: trip.leave, t0: -900, tDescent, site, phase: { lit: 0.5 }, events, math, extra, looks, model: M.descent, probe, budget: b, fleet, supply, ahead, pre: supply ? 0 : null,
       track, helio, flatEarth, flatPlanet: (t) => { if (t < tOrbit) return M.during(stop, t - tArr).slice(1, 3); const a = (TAU * (t - tOrbit)) / period; return [low * Math.cos(a), low * Math.sin(a)]; }, arc0, leaveBurn: go, stopBurn: stop, limit,
       legs: legs.map(([kind, name, s, g]) => ({ kind, name, time: hms(s), g, color: M.phaseColor(kind, g) })),
       wantsMap: (t) => t <= -900 || (t > DAY && t < tArr - DAY),
-      found: `Best of ${num(trip.tries)} routes: leave ${date(trip.leave)}, arrive ${date(trip.leave + tArr)}.`,
+      found: supply ? `Supplies leave ${date(supply.leave)} and arrive ${date(supply.arrive)}. The crew leaves ${date(trip.leave)} and arrives ${date(trip.leave + tArr)}.` : `Best of ${num(trip.tries)} routes: leave ${date(trip.leave)}, arrive ${date(trip.leave + tArr)}.`,
       newLander: () => M.descent.create(w, seed),
       summary: [
-        ['Verdict', v.level], ['Limiting factor', limit[0]], ['Travel time', span(trip.days)], ['Ship leaving orbit', `${tonnes(b.now)} (chemical)`], ['Hardest jolt', `${Math.max(probe.peakG, go.peak, stop?.peak ?? 0).toFixed(1)} g${(peaks.drift ?? 0) >= probe.peakG - 0.05 ? ', as the parachute opens' : ''}`],
+        ['Verdict', v.level], ['Limiting factor', limit[0]], ['Travel time', span(trip.days)], [ahead ? 'Crew’s ship' : 'Ship leaving orbit', `${tonnes({ mass: crewMass })} (chemical)`], ['Launches', ahead ? `${fleet.launches ?? '—'}, supplies included` : `${fleet.one.build?.launches ?? 'More than possible'}`], ['Do supplies help?', M.supply.SHORT[w.id]], ['Hardest jolt', `${Math.max(probe.peakG, go.peak, stop?.peak ?? 0).toFixed(1)} g${(peaks.drift ?? 0) >= probe.peakG - 0.05 ? ', as the parachute opens' : ''}`],
         w.floats ? ['Ends', `Floating ${num(Math.abs(rest))} km ${rest < 0 ? 'below' : 'above'} the one-bar level`] : ['Landing site', site.dark ? 'In the dark' : `Sun ${Math.round(site.sun)}° up`],
       ],
       cap: () => Infinity,
       pace: (l) => ({ entry: 16, chute: l.high ? 60 : 8, float: l.fill < 1 ? 14 : 40, braking: w.airless ? 14 : 2, approach: w.airless ? 3 : 1, landing: 2 })[l.phase],
       phaseText: (l) => (w.sinks && l.phase === 'chute' && l.h < w.chuteLow * 1000 ? 'Sinking on the drag plate' : null),
       caption: (t) => (t < 0 ? 'Circling Earth' : t < tArr ? (t < go.time ? `Burning, ${M.during(go, t)[5].toFixed(1)} g` : t < DAY ? 'Leaving Earth' : t > tArr - DAY ? `Falling towards ${w.name}` : 'Coasting, crew in stasis') : t < tOrbit ? `Braking into orbit, ${M.during(stop, t - tArr)[5].toFixed(1)} g` : `Orbiting ${w.name}`),
-      formatClock: (t) => (t < tArr ? `${date(trip.leave + t)}${t > 0 ? `, day ${num(Math.floor(t / DAY) + 1)}` : ''}` : `${minutes(t - tArr)} after arrival`),
+      formatClock: (t) => (t <= -900 && supply && flight.pre < 1 ? date(supply.leave + (trip.leave - supply.leave) * flight.pre) : t < tArr ? `${date(trip.leave + t)}${t > 0 ? `, day ${num(Math.floor(t / DAY) + 1)}` : ''}` : `${minutes(t - tArr)} after arrival`),
       report(r, l) {
         if (w.floats) return `Floating ${num(Math.abs(l.h / 1000))} km ${l.h < 0 ? 'below' : 'above'} the one-bar level of ${w.name}. There’s nowhere further to go.`;
         if (r.safe && w.sinks) return `Landed on ${w.name} at ${r.down.toFixed(1)} m/s, on a drag plate and no engine at all.`;

@@ -10,7 +10,7 @@ Then go to http://localhost:8138. No build step, no dependencies. `npm test` run
 
 ## Putting it online
 
-`npm run build` copies the 20 files the site needs into `dist/`. It is a plain static site: no server code, no cookies, no tracking, and nothing loaded from other sites. `dist/_headers` sets strict security headers on hosts that read it, such as Cloudflare.
+`npm run build` copies the 22 files the site needs into `dist/`. It is a plain static site: no server code, no cookies, no tracking, and nothing loaded from other sites. `dist/_headers` sets strict security headers on hosts that read it, such as Cloudflare.
 
 To publish on Cloudflare, with a free account:
 
@@ -25,6 +25,7 @@ To publish on Cloudflare, with a free account:
 - **The Moon:** its position comes from the lunar theory in Meeus. The path is a free return: with no engine at all, the ship swings round the Moon and comes home.
 - **The planets:** positions come from JPL's approximate elements. About 4,000 launch dates and flight times are tried, each solved as Lambert's problem.
 - **Arrival:** entries are flown step by step through each planet's air, with braking, lift, heating and g-force. Landings are steered by guidance laws, not scripted.
+- **Supply ships:** each planet can be planned as one ship, or with supplies sent ahead and the crew following once they arrive. Launches are counted one a week, with fuel boiling away in between. Mercury's lander goes by ion tug, using Edelbaum's low-thrust formula.
 - **Rocket sizes:** the rocket equation with staging, for chemical, nuclear thermal and fusion engines.
 
 ## What is simplified
@@ -36,7 +37,8 @@ To publish on Cloudflare, with a free account:
 - Heating covers hot gas flowing past the ship, not the light it gives off. At Jupiter that leaves out most of it.
 - The ground is invented. So are the clouds.
 - JPL fitted the orbit elements to 1800-2050. Later arrivals are less exact.
-- The crew travels in stasis, which does not exist. Every planet trip is one way.
+- The ion tug's route is a smooth spiral fitted to where both planets are, not a full low-thrust simulation. Boil-off, 0.1% a day, is an assumption.
+- The crew travels in stasis, which does not exist. Every planet trip you fly is one way.
 
 ## The planets, in short
 
@@ -47,6 +49,18 @@ To publish on Cloudflare, with a free account:
 | Mars | Yes, by scaling up things that already work | Weight you can land |
 | Jupiter | Not with anything we have | Entry speed |
 | Saturn, Uranus, Neptune | No ground, but a hot-gas balloon could float there | Staying up |
+
+### Would more ships help?
+
+For a departure after 29 December 2026:
+
+| | Launches, one ship | Launches, supplies first | Does it help? |
+|---|---|---|---|
+| Mercury | 59 | 12 | Yes, enormously: the lander waits in orbit, so the crew's ship is a quarter of the weight |
+| Venus | 2 | 4 | No: supplies cook on the ground too |
+| Mars | 2 | 10 | Yes: a rocket home, filled with oxygen made from the air |
+| Jupiter | 5 | 10 | No: fuel you fly past at entry speed can't slow you down |
+| Saturn, Uranus, Neptune | 6 to 9 | 13 to 17 | Only as a rehearsal: an empty ship proves the balloon works first |
 
 The numbers and sources are on each planet's flight plan, under "Could we really do this?".
 

@@ -39,6 +39,7 @@
         { t: m.tDoi, label: 'Lower the orbit to 15 km', detail: `−${(m.doiDv * 1000).toFixed(0)} m/s` },
         { t: m.tPdi, label: 'Start powered descent', detail: `${m.vPdi.toFixed(0)} m/s to lose` },
       ],
+      extra: M.supply.moon(plan.tliDv, plan.loiDv),
       summary: [
         ['Moon on arrival', `${m.phase.name}, ${km(m.distance)} away`],
         ['Landing site', `${Math.abs(m.site.deg)}° ${m.site.deg < 0 ? 'west' : 'east'}, ${m.site.dark ? 'in the dark, by Earthlight' : `Sun ${Math.round(m.site.sun)}° up`}`],

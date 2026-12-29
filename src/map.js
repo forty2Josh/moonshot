@@ -4,7 +4,7 @@
   const M = root.Moonshot, DAY = 86400, TAU = 2 * Math.PI, still = root.matchMedia?.('(prefers-reduced-motion: reduce)');
   const DOT = { mercury: [4, '#b9aa98'], venus: [6, '#ecd6a4'], earth: [6, '#5b9be0'], mars: [5, '#d9764a'], jupiter: [12, '#dbb48c'], saturn: [10, '#e5cf9c'], uranus: [8, '#a5dde3'], neptune: [8, '#5a86e6'] };
   const NAMES = { mercury: 'Mercury', venus: 'Venus', earth: 'Earth', mars: 'Mars', jupiter: 'Jupiter', saturn: 'Saturn', uranus: 'Uranus', neptune: 'Neptune' };
-  const FONT = '"Helvetica Neue", Helvetica, Arial, sans-serif', PALE = '#ece8dc', DIM = 'rgba(236,232,220,.62)';
+  const FONT = '"Helvetica Neue", Helvetica, Arial, sans-serif', PALE = '#ece8dc', DIM = 'rgba(236,232,220,.62)', GOODS = 'rgb(150,214,120)';
   const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
   function createMap(canvas) {
@@ -108,6 +108,17 @@
       c.fillStyle = h; c.beginPath(); c.arc(p[0], p[1], r, 0, 7); c.fill();
     }
 
+    // The supply ships: their route, then where they wait
+    function supplies(f, clock, place, small) {
+      const s = f.supply, T = s.arrive - s.leave, at = clock - s.leave, k = Math.max(0, Math.min(1, at / T));
+      const line = (s.path ??= Array.from({ length: 361 }, (_, i) => s.helio((i / 360) * T))).map(place), cut = Math.floor(k * 360);
+      c.setLineDash([2, 5]); c.globalAlpha = k < 1 ? 0.5 : 0.38; c.strokeStyle = GOODS; c.lineWidth = 1.6; c.beginPath(); for (let i = k < 1 ? cut : 0; i <= 360; i++) c.lineTo(line[i][0], line[i][1]); c.stroke(); c.setLineDash([]); c.globalAlpha = 1;
+      if (k < 1 && cut > 0) trace(line.slice(0, cut + 1).map((p) => [p[0], p[1], GOODS]), 2, true);
+      const p = place(k < 1 ? s.helio(Math.max(0, at)) : M.planetState(f.world.id, clock).r), r = k < 1 ? 0 : DOT[f.world.id][0] * 1.2 + 9;
+      for (let i = 0; i < s.count; i++) { const x = p[0] - r + (k < 1 ? i * 7 : 0), y = p[1] - r + (k < 1 ? 0 : i * 8); c.fillStyle = GOODS; c.strokeStyle = '#0a0b10'; c.lineWidth = 1; c.beginPath(); c.rect(x - 3, y - 3, 6, 6); c.fill(); c.stroke(); }
+      if (!small) text(k < 1 ? 'Supplies' : 'Supplies waiting', p[0] - r, p[1] - r - 8, 11, GOODS, 'center');
+    }
+
     // Every route at once. `clock` is a date; each ship sets off and arrives on its own best dates
     function drawAll(flights, clock, dt) {
       const d = Math.min(devicePixelRatio || 1, 2), W = canvas.clientWidth, H = canvas.clientHeight, small = W < 640;
@@ -138,7 +149,7 @@
       const d = Math.min(devicePixelRatio || 1, 2), W = canvas.clientWidth, H = canvas.clientHeight, small = W < 640;
       if (canvas.width !== Math.round(W * d) || canvas.height !== Math.round(H * d)) { canvas.width = Math.round(W * d); canvas.height = Math.round(H * d); }
       c.setTransform(d, 0, 0, d, 0, 0);
-      const { trip, world: w } = f, tArr = trip.days * DAY, now = Math.max(0, Math.min(t, tArr)), outer = trip.hohmann > 700;
+      const { trip, world: w } = f, tArr = trip.days * DAY, before = f.supply && t <= -900 ? (f.pre = still?.matches ? 1 : Math.min(1, f.pre + dt / 9)) : 1, now = before < 1 ? (f.supply.leave - trip.leave) * (1 - before) : Math.max(0, Math.min(t, tArr)), outer = trip.hohmann > 700;
       f.path3 ??= Array.from({ length: 241 }, (_, i) => f.helio((i / 240) * tArr).r);
       f.thinTrack ??= thin(f.track, 260);
       if (owner !== f) { const m = f.path3[120]; owner = f; zoom = 1; pitch = 0.62; drift = !still?.matches; yaw = -Math.PI / 2 - Math.atan2(m[1], m[0]); }
@@ -164,11 +175,12 @@
       const [sx, syy] = place([0, 0, 0]); sunAt(sx, syy, 62);
 
       // How far the path rises above or dips below the plane of Earth's orbit
-      const line = f.path3.map(place), cut = (now / tArr) * 240, coast = M.phaseColor('coast');
+      const line = f.path3.map(place), cut = (Math.max(0, now) / tArr) * 240, coast = M.phaseColor('coast');
       c.lineWidth = 1; c.strokeStyle = 'rgba(88,172,250,.2)'; c.beginPath();
       for (let i = 0; i <= 240; i += 8) { const foot = place([f.path3[i][0], f.path3[i][1], 0]); c.moveTo(line[i][0], line[i][1]); c.lineTo(foot[0], foot[1]); } c.stroke();
       c.setLineDash([5, 5]); c.globalAlpha = 0.75; c.strokeStyle = coast; c.lineWidth = 2; c.beginPath(); for (let i = Math.floor(cut); i <= 240; i++) c.lineTo(line[i][0], line[i][1]); c.stroke(); c.setLineDash([]); c.globalAlpha = 1;
-      const here = place(f.helio(now).r);
+      if (f.supply) supplies(f, trip.leave + now, place, small);
+      const here = place(f.helio(Math.max(0, now)).r);
       if (cut > 0) trace([...line.slice(0, Math.floor(cut) + 1), here].map((p) => [p[0], p[1], coast]), 2.6, true);
       const step = [10, 20, 50, 100, 365.25, 730.5, 1461].find((q) => trip.days / q < 7.5) ?? 1461;
       for (let q = step; q < trip.days - step * 0.3; q += step) { const p = place(f.helio(q * DAY).r); c.fillStyle = PALE; c.beginPath(); c.arc(p[0], p[1], 2.2, 0, 7); c.fill(); if (!small) text(step >= 365 ? `${Math.round(q / 365.25)} yr` : `${q} d`, p[0] + 6, p[1] + 13, 10, DIM); }
@@ -204,6 +216,7 @@
         strip(bx + 10, by + ph - sh - 17, pw - 20, sh, f.g2);
       }
       // Legend
+      if (f.supply && !small) { const y = 76 + (w.airless ? 0 : 16) + (w.floats || w.sinks ? 16 : 0); c.setLineDash([2, 5]); c.strokeStyle = GOODS; c.lineWidth = 2.5; c.beginPath(); c.moveTo(20, y + 4); c.lineTo(110, y + 4); c.stroke(); c.setLineDash([]); text(f.supply.ion ? 'Supplies on an ion tug, always pushing' : 'Supplies, sent ahead', 120, y + 8, 11, DIM); }
       if (!small) {
         const bar = (x, y, kind, most, name) => { for (let i = 0; i < 90; i++) { c.fillStyle = M.phaseColor(kind, (i / 90) * most); c.fillRect(x + i, y, 1.2, 7); } text(`${name}, 0 to ${most}+ g`, x + 100, y + 8, 11, DIM); };
         bar(20, 44, 'engine', 1.6, 'Engine burn'); if (!w.airless) bar(20, 60, 'air', 5, 'Braking in the air');

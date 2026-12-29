@@ -9,4 +9,5 @@ import './planets.js';
 import './descent.js';
 import './worlds.js';
 import './burns.js';
+import './fleet.js';
 export default globalThis.Moonshot;

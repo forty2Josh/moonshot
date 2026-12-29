@@ -16,14 +16,15 @@
   function hint() {
     const e = when(), d = dest();
     $('go').disabled = !Number.isFinite(e);
-    $('better').hidden = !!d;
+    $('better').hidden = !!d; $('how').hidden = $('howbox').hidden = !d;
     if (!Number.isFinite(e)) { $('hint').textContent = 'Pick a date.'; return; }
-    if (d) { $('hint').textContent = d.hint; return; }
+    if (d) { $('hint').textContent = $('how').value === 'ahead' ? `Supplies leave on the first good date after the one you pick. The crew follows once they’ve arrived.${d.hint.split('.').slice(1).join('.')}` : d.hint; return; }
     const s = M.lighting(e + 70 * 3600), p = M.moonPhase(e + 70 * 3600);
     $('hint').textContent = `${p.name} on arrival. ${s.dark ? 'The near side will be dark, so you would land by Earthlight.' : `The Sun would be ${Math.round(s.sun)}° up at the landing site${s.sun > 10 && s.sun < 26 ? ', which gives good shadows.' : '.'}`}`;
   }
   $('when').addEventListener('input', hint);
   $('dest').addEventListener('change', hint);
+  $('how').addEventListener('change', hint);
   $('better').addEventListener('click', () => { const e = when(); $('when').value = toInput(M.nextWindow((Number.isFinite(e) ? e : Date.now() / 1000) + 86400)); hint(); });
 
   $('setup').addEventListener('submit', async (ev) => {
@@ -34,7 +35,7 @@
     await new Promise((r) => setTimeout(r, 30));
     const d = dest();
     try {
-      flight = d ? await M.planetFlight(d, when(), (text) => { $('status').textContent = text; }) : M.moonFlight(when());
+      flight = d ? await M.planetFlight(d, when(), (text) => { $('status').textContent = text; }, $('how').value === 'ahead') : M.moonFlight(when());
     } catch (err) { console.error(err); flight = null; }
     $('go').disabled = false;
     if (!flight?.ok) { flight = null; cards(); $('status').textContent = 'No path found for that date. Try another one.'; return; }
@@ -71,10 +72,10 @@
     tour = { list, at: 0, from: Math.min(...list.map((f) => f.trip.leave)) - 30 * 86400, to: Math.max(...list.map((f) => f.trip.leave + f.trip.days * 86400)) + 200 * 86400, still: matchMedia('(prefers-reduced-motion: reduce)').matches };
     const day = (u) => new Date(u * 1000).toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' });
     $('status').textContent = 'Every ship leaves on its own cheapest date. Orange flares are engine burns, purple ones are braking in the air.';
-    $('extra').innerHTML = `<table class="routes"><thead><tr><th>To</th><th>Leave</th><th>Arrive</th><th>Burn</th><th>Limited by</th></tr></thead><tbody>${list.map((f) => `<tr><td><button type="button" data-go="${f.world.id}">${f.name}</button></td><td>${day(f.trip.leave)}</td><td>${day(f.trip.leave + f.trip.days * 86400)}</td><td>${(f.leaveBurn.dv + (f.stopBurn?.dv ?? 0)).toFixed(1)}</td><td>${f.limit[0]}</td></tr>`).join('')}</tbody></table><p>Burn is km/s from Earth orbit until arrival, landing not included.</p>`;
+    $('extra').innerHTML = `<table class="routes"><thead><tr><th>To</th><th>Leave</th><th>Arrive</th><th>Burn</th><th>Limited by</th></tr></thead><tbody>${list.map((f) => `<tr><td><button type="button" data-go="${f.world.id}">${f.name}</button></td><td>${day(f.trip.leave)}</td><td>${day(f.trip.leave + f.trip.days * 86400)}</td><td>${(f.leaveBurn.dv + (f.stopBurn?.dv ?? 0)).toFixed(1)}</td><td>${f.limit[0]}</td></tr>`).join('')}</tbody></table><p>Burn is km/s from Earth orbit until arrival, landing not included.</p><h2>Would more ships help?</h2><table class="routes"><thead><tr><th>To</th><th>Launches, one ship</th><th>Launches, supplies first</th><th>Does it help?</th></tr></thead><tbody>${list.map((f) => `<tr><td>${f.name}</td><td>${f.fleet.one.build?.launches ?? '—'}</td><td>${f.fleet.launches ?? '—'}</td><td>${M.supply.SHORT[f.world.id]}</td></tr>`).join('')}</tbody></table>`;
     $('map').hidden = false; $('space').hidden = true;
   }
-  $('extra').addEventListener('click', (e) => { if (e.target.id === 'all') { showAll(); return; } const b = e.target.closest('[data-go]'); if (!b) return; $('dest').value = b.dataset.go; hint(); $('setup').requestSubmit(); document.querySelector('.sheet').scrollTo?.({ top: 0 }); });
+  $('extra').addEventListener('click', (e) => { if (e.target.id === 'all') { showAll(); return; } if (e.target.dataset.plan) { $('how').value = e.target.dataset.plan; hint(); $('setup').requestSubmit(); document.querySelector('.sheet').scrollTo?.({ top: 0 }); return; } const b = e.target.closest('[data-go]'); if (!b) return; $('dest').value = b.dataset.go; hint(); $('setup').requestSubmit(); document.querySelector('.sheet').scrollTo?.({ top: 0 }); });
 
   function reset() {
     tour = null;
