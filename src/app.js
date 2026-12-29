@@ -127,17 +127,21 @@
     finish(flight.report?.(r, l) ?? (r.safe
       ? `Landed on ${flight.name} at ${r.down.toFixed(1)} m/s with ${Math.round(r.hover)} seconds of hovering fuel left.`
       : `Crashed: ${r.faults.join(', ')}.`));
-    flight.events.push({ t, label: r.safe ? 'Touchdown' : 'Crash', detail: `${r.down.toFixed(1)} m/s, ${Math.abs(r.slope).toFixed(0)}° slope` });
+    const [label, detail] = flight.rest?.(r, l) ?? [r.safe ? 'Touchdown' : 'Crash', `${r.down.toFixed(1)} m/s, ${Math.abs(r.slope).toFixed(0)}° slope`];
+    flight.events.push({ t, label, detail, clock: flight.formatClock ? 'End' : undefined });
   }
   function finish(text) { running = false; $('status').textContent = text; $('bar').hidden = true; $('fly').hidden = true; }
 
   function words() {
-    const caption = l ? { entry: 'Entering the atmosphere', chute: 'Under parachutes', float: 'Inflating the balloon', braking: 'Braking burn', approach: 'Approach', landing: 'Final descent' }[l.phase] : flight.caption(t);
+    const caption = l ? flight.phaseText?.(l) ?? { entry: 'Entering the atmosphere', chute: 'Under parachutes', float: 'Inflating the balloon', braking: 'Braking burn', approach: 'Approach', landing: 'Final descent' }[l.phase] : flight.caption(t);
     $('clock').textContent = flight.formatClock ? flight.formatClock(t) : M.formatGet(t);
     if (running) $('status').textContent = l && !l.auto ? 'You have control: ◀ ▶ lean, ▲ ▼ set how fast you drop' : caption;
     if (l) {
-      const agl = flight.model.above(l), deg = Math.round((l.tilt * 180) / Math.PI), fuel = flight.model.fuelLeft(l);
-      fill($('readouts'), l.readouts ? l.readouts() : [
+      const agl = flight.model.above(l), deg = Math.round((l.tilt * 180) / Math.PI), fuel = flight.model.fuelLeft(l), air = l.phase === 'entry' || l.phase === 'chute' || l.phase === 'float' || (l.world && !l.world.thrust);
+      fill($('readouts'), air ? [
+        ['Height', Math.abs(agl) > 3000 ? `${(agl / 1000).toFixed(1)} km` : `${agl.toFixed(0)} m`], ['Speed', Math.hypot(l.vs, l.vh) > 2000 ? `${(Math.hypot(l.vs, l.vh) / 1000).toFixed(1)} km/s` : `${Math.hypot(l.vs, l.vh).toFixed(1)} m/s`],
+        ['Braking', `${(l.felt / 9.80665).toFixed(1)} g`, l.felt > 60], ['Heating', `${Math.round(l.heat).toLocaleString('en-US')} W/cm²`],
+      ] : [
         ['Height', agl > 3000 ? `${(agl / 1000).toFixed(1)} km` : `${Math.max(0, agl).toFixed(0)} m`], ['Down', `${Math.max(0, -l.vh).toFixed(1)} m/s`, agl < 60 && -l.vh > 4],
         ['Forward', `${l.vs.toFixed(l.vs > 100 ? 0 : 1)} m/s`, agl < 25 && Math.abs(l.vs) > 1.2], ['Lean', `${deg}°`], ['Fuel', `${Math.round(fuel).toLocaleString('en-US')} kg`, fuel < 250],
       ]);

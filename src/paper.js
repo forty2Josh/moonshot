@@ -22,8 +22,8 @@
   }
   // Height against distance to go, with the track flown so far
   function descent(c, w, h, l, start) {
-    const agl = M.lander.above(l), base = l.terrain.height(l.spot ?? l.s), close = l.phase !== 'braking' && l.phase !== 'entry';
-    const spanS = close ? Math.max(500, Math.min(11000, Math.abs(l.s) * 1.25)) : start.range * 1.04, spanH = close ? Math.max(120, Math.min(3300, Math.max(agl, 1) * 1.5)) : start.h * 1.15;
+    const w0 = l.world, agl = (w0 ? M.descent : M.lander).above(l), base = w0?.floats ? 0 : l.terrain.height(l.spot ?? l.s), close = l.phase !== 'braking' && l.phase !== 'entry';
+    const spanS = close ? Math.max(500, Math.min(11000, Math.abs(l.s) * 1.25)) : start.range * 1.04, spanH = close ? Math.max(120, Math.min(w0 ? 1e6 : 3300, Math.max(Math.abs(agl), 1) * 1.5)) : start.h * 1.15;
     const X = (s) => w - 26 + (s / spanS) * (w - 60), Y = (z) => h - 22 - (z / spanH) * (h - 40), far = spanS > 3000;
     c.strokeStyle = FAINT; c.lineWidth = 1; c.beginPath(); c.moveTo(20, Y(0)); c.lineTo(w - 6, Y(0)); c.stroke();
     for (const f of [0.5, 1]) {

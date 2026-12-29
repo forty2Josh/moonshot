@@ -55,3 +55,6 @@ details p { margin: 2px 0 0; color: var(--dim); }
   #bar { padding: 8px 14px; } #label { left: 14px; top: 10px; }
   #fly { right: 14px; bottom: 164px; }
 }
+
+.verdict .level { font-weight: 700; color: #b8382a; }
+.verdict .sources { overflow-wrap: anywhere; font-size: .85em; }
