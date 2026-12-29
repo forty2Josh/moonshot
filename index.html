@@ -3,12 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Moonshot</title>
+<title>Moonshot: fly to the Moon and planets</title>
+<meta name="description" content="Plan a trip from Earth orbit to the Moon or any planet, from where they really are, and see what stands in the way.">
+<meta name="theme-color" content="#050506">
+<meta property="og:title" content="Moonshot">
+<meta property="og:description" content="Plan a trip to the Moon or any planet, from where they really are, and see what stands in the way.">
+<meta property="og:type" content="website">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <section class="view" aria-label="Out of the window">
   <canvas id="space" role="img" aria-label="View from the spacecraft"></canvas>
+  <canvas id="map" tabindex="0" role="img" aria-label="Map of the solar system with the trip drawn through it. Arrow keys turn it, plus and minus zoom." hidden></canvas>
   <canvas id="ground" role="img" aria-label="The landing, seen from the side" hidden></canvas>
   <p id="label"></p>
   <dl id="readouts"></dl>
@@ -35,9 +42,10 @@
     <p id="hint"></p>
     <div class="row"><button type="submit" id="go">Find a path</button><button type="button" id="better">Next good date</button></div>
   </form>
-  <canvas id="chart" role="img" aria-label="Chart of the flight"></canvas>
+  <canvas id="chart" hidden role="img" aria-label="Chart of the flight"></canvas>
   <p id="status" role="status"></p>
   <button type="button" id="launch" hidden>Launch</button>
+  <ol id="legs" aria-label="Stages of the trip and how hard each one pushes"></ol>
   <ol id="log"></ol>
   <dl id="summary"></dl>
   <details id="math" hidden><summary>The math</summary><div></div></details>
@@ -52,8 +60,10 @@
 <script src="src/planets.js"></script>
 <script src="src/descent.js"></script>
 <script src="src/worlds.js"></script>
+<script src="src/burns.js"></script>
 <script src="src/window.js"></script>
 <script src="src/ground.js"></script>
+<script src="src/map.js"></script>
 <script src="src/paper.js"></script>
 <script src="src/moon-flight.js"></script>
 <script src="src/planet-flight.js"></script>

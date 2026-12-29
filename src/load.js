@@ -8,4 +8,5 @@ import './mission.js';
 import './planets.js';
 import './descent.js';
 import './worlds.js';
+import './burns.js';
 export default globalThis.Moonshot;

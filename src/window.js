@@ -36,7 +36,7 @@
   const FRAG = `
 precision highp float;
 uniform vec2 uSize; uniform float uTan; uniform vec3 uRight, uUp, uFwd, uSun, uC0, uC1, uTint0, uTint1;
-uniform mat3 uAxes0, uAxes1; uniform float uKind0, uKind1, uClouds, uHaze, uGlow; uniform sampler2D uMap;
+uniform mat3 uAxes0, uAxes1; uniform float uKind0, uKind1, uClouds, uHaze, uGlow, uTime; uniform sampler2D uMap;
 float h13(vec3 p){ p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 vec3 h33(vec3 p){ p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
 float noise(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
@@ -167,7 +167,12 @@ void main(){
     col = mix(col, ring.rgb, ring.a);
   }
   if(cover < .5) col += vec3(1., .96, .88) * (smoothstep(.99998, .999993, s) * 2. + pow(s, 1800.) * .7 + pow(s, 90.) * .10);
-  if(uGlow > 0.){ float r = length(q - vec2(0., -.75)); col += uGlow * (vec3(1., .42, .16) * exp(-r * 1.1) * (.7 + .5 * fbm(vec3(q * 3., uClouds * 90.))) + vec3(1., .75, .6) * exp(-r * 3.2)); }
+  if(uGlow > 0.){ // hot gas streaming up past the window from the shield below
+    vec2 e = q - vec2(0., -1.5); float r = length(e), a = atan(e.x, e.y);
+    float streak = fbm(vec3(a * 16., r * 1.3 - uTime * 3.2, uTime * .35)), fine = noise(vec3(a * 70., r * 3. - uTime * 9., 4.));
+    float body = exp(-max(r - .55, 0.) * 1.9), wisp = smoothstep(.42, .8, streak) * exp(-max(r - .5, 0.) * .85);
+    col *= 1. - uGlow * .55 * body;
+    col += uGlow * (mix(vec3(1., .34, .16), vec3(.95, .42, .75), smoothstep(.8, 2.4, r)) * (body * .75 + wisp * .8) + vec3(1., .85, .7) * (exp(-max(r - .45, 0.) * 5.) + fine * wisp * .35)); }
   col = col / (1. + max(col - .75, 0.) * .5);
   gl_FragColor = vec4(pow(max(col, 0.), vec3(1. / 2.2)), 1.);
 }`;
@@ -207,7 +212,7 @@ void main(){
         if (!b) continue;
         gl.uniform3fv(u(`uC${i}`), b.c); gl.uniform3fv(u(`uTint${i}`), b.tint ?? [1, 0.975, 0.93]); gl.uniformMatrix3fv(u(`uAxes${i}`), false, b.axes);
       }
-      gl.uniform1f(u('uClouds'), v.clouds); gl.uniform1f(u('uHaze'), v.stars ?? 1); gl.uniform1f(u('uGlow'), v.glow ?? 0);
+      gl.uniform1f(u('uClouds'), v.clouds); gl.uniform1f(u('uHaze'), v.stars ?? 1); gl.uniform1f(u('uGlow'), v.glow ?? 0); gl.uniform1f(u('uTime'), (performance.now() / 1000) % 1000);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     return { draw };

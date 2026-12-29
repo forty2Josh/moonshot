@@ -70,6 +70,41 @@
       c.restore();
     }
 
+    // The planet lander: a squat 20-tonne cargo ship on four legs. Metres, y up, origin at the footpads
+    function ship(l, X, Y, k, time) {
+      c.save(); c.translate(X(l.s), Y(l.h)); c.rotate(l.tilt); c.scale(k, -k);
+      if (l.throttle > 0) for (const x of [-1.9, 0, 1.9]) {
+        const len = 6 + 17 * l.throttle + Math.sin(time * 47 + x) * 1.1, g = c.createLinearGradient(0, 1.5, 0, 1.5 - len); g.addColorStop(0, 'rgba(255,250,235,.95)'); g.addColorStop(0.18, 'rgba(150,190,255,.6)'); g.addColorStop(0.6, 'rgba(255,150,90,.22)'); g.addColorStop(1, 'rgba(255,120,60,0)');
+        c.fillStyle = g; c.beginPath(); c.moveTo(x - 0.5, 1.5); c.lineTo(x + 0.5, 1.5); c.quadraticCurveTo(x + 1.5, 1.5 - len * 0.4, x + 0.5, 1.5 - len); c.lineTo(x - 0.5, 1.5 - len); c.quadraticCurveTo(x - 1.5, 1.5 - len * 0.4, x - 0.5, 1.5); c.fill();
+        c.fillStyle = 'rgba(255,255,255,.7)'; for (let i = 1; i < 4; i++) { c.beginPath(); c.ellipse(x, 1.5 - len * 0.13 * i, 0.28, 0.45, 0, 0, 7); c.fill(); }
+      }
+      c.lineCap = 'round';
+      const line = (pts, w, col) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); for (const p of pts) c.lineTo(...p); c.stroke(); };
+      for (const m of [-1, 1]) { line([[m * 3.2, 4.6], [m * 6.2, 0.3]], 0.38, '#8c8f94'); line([[m * 3.2, 2.4], [m * 5.1, 1.7]], 0.22, '#63666c'); line([[m * 5.4, 0.1], [m * 7, 0.1]], 0.36, '#c4c6c8'); line([[m * 1.5, 3], [m * 2.3, 0.6]], 0.22, '#55585e'); }
+      for (const x of [-1.9, 0, 1.9]) { c.fillStyle = '#3a3c42'; c.beginPath(); c.moveTo(x - 0.35, 2.6); c.lineTo(x + 0.35, 2.6); c.lineTo(x + 0.75, 1.4); c.lineTo(x - 0.75, 1.4); c.fill(); }
+      const hull = c.createLinearGradient(-3.8, 0, 3.8, 0); hull.addColorStop(0, '#f4f1ea'); hull.addColorStop(0.45, '#d4d2cd'); hull.addColorStop(1, '#75767b');
+      c.fillStyle = hull; c.beginPath(); c.moveTo(-3.6, 2.6); c.lineTo(3.6, 2.6); c.lineTo(3.6, 8.6); c.quadraticCurveTo(3.3, 12.4, 1.1, 13.6); c.lineTo(-1.1, 13.6); c.quadraticCurveTo(-3.3, 12.4, -3.6, 8.6); c.fill();
+      const soot = c.createLinearGradient(0, 2.6, 0, 5.4); soot.addColorStop(0, 'rgba(40,26,20,.75)'); soot.addColorStop(1, 'rgba(40,26,20,0)'); c.fillStyle = soot; c.fillRect(-3.6, 2.6, 7.2, 2.8);
+      c.fillStyle = '#b8382a'; c.fillRect(-3.6, 8, 7.2, 0.35); line([[-3.6, 5.5], [3.6, 5.5]], 0.07, 'rgba(40,42,48,.55)'); line([[-0.9, 2.7], [-0.9, 8]], 0.07, 'rgba(40,42,48,.4)');
+      c.fillStyle = '#4b4e55'; c.fillRect(0.4, 3.2, 1.7, 2.9); c.fillStyle = '#ffd98a'; for (const x of [-2.1, -0.2, 1.7]) { c.beginPath(); c.arc(x, 9.8, 0.42, 0, 7); c.fill(); }
+      c.fillStyle = '#20232b'; for (const m of [-1, 1]) c.fillRect(m * 3.7 - 0.2, 7, 0.4, 0.8);
+      line([[0.5, 13.6], [0.5, 15.2]], 0.1, '#c8c9cb'); line([[-0.6, 13.6], [-0.9, 14.5]], 0.1, '#c8c9cb'); c.strokeStyle = '#e4e3de'; c.lineWidth = 0.16; c.beginPath(); c.arc(-1.2, 14.8, 0.7, -0.5, 2.2); c.stroke();
+      c.restore();
+    }
+    const chance = (n) => { const q = Math.sin(n * 127.1) * 43758.5453; return q - Math.floor(q); };
+    // Boulders: the same ones every time for a given place
+    function rocks(l, X, Y, W, scale, lit, sunLeft) {
+      if (scale < 1.6) return;
+      const cell = 3.5, from = Math.floor((-W / 2 / scale + l.s - W * 0.15 / scale) / cell), to = from + Math.ceil((W * 1.3) / scale / cell);
+      for (let i = from; i <= to; i++) {
+        if (chance(i) > 0.4) continue;
+        const s = (i + chance(i + 0.3)) * cell, r = 0.12 + 0.75 * chance(i + 0.7) ** 4 + 0.12, x = X(s), y = Y(l.terrain.height(s)), q = r * scale;
+        c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.ellipse(x + (sunLeft ? q : -q), y + 1, q * 1.5, q * 0.25, 0, 0, 7); c.fill();
+        c.fillStyle = lit(0.32); c.beginPath(); for (let a = 0; a < 7; a++) { const v = (a / 6) * Math.PI, e = q * (0.8 + 0.4 * chance(i + a)); c.lineTo(x + Math.cos(v) * e, y - Math.sin(v) * e * 0.8 + 1); } c.fill();
+        c.fillStyle = lit(0.95); c.beginPath(); const m = sunLeft ? -1 : 1; c.moveTo(x + m * q * 0.85, y - q * 0.15); c.lineTo(x + m * q * 0.5, y - q * 0.62); c.lineTo(x, y - q * 0.75); c.lineTo(x + m * q * 0.2, y - q * 0.3); c.fill();
+      }
+    }
+
     // Venus: a pressure hull standing on its drag plate
     function bell(l, X, Y, k) {
       c.save(); c.translate(X(l.s), Y(l.h)); c.rotate(l.tilt + (l.landed && !l.landed.safe ? 1.2 : 0)); c.scale(k, -k);
@@ -100,9 +135,14 @@
       const sun = m.site.sun, dark = m.site.dark, sunLeft = m.site.sunBehind;
       if (dark && !look.sky) { c.fillStyle = '#c9ced8'; for (let i = 0; i < 90; i++) { const q = Math.sin(i * 91.7) * 43758.5, p = Math.sin(i * 47.3) * 24634.6; c.globalAlpha = 0.25 + 0.7 * Math.abs(Math.sin(i)); c.fillRect((q - Math.floor(q)) * W, (p - Math.floor(p)) * H * 0.7, 1.3, 1.3); } c.globalAlpha = 1; }
       const lean = m.site.deg / 90; // where Earth stands in the sky: 0 = overhead, forward is to the right
+      if (look.sky && !dark && l.world.id === 'mars') { // a small Sun in a dusty sky, with the blue halo Mars really has
+        const x = W * (sunLeft ? 0.2 : 0.8), y = H * (0.75 - 0.6 * Math.min(1, sun / 60)), a = c.createRadialGradient(x, y, 2, x, y, H * 0.3); a.addColorStop(0, 'rgba(255,255,255,1)'); a.addColorStop(0.035, 'rgba(236,244,255,.75)'); a.addColorStop(0.3, 'rgba(190,205,225,.22)'); a.addColorStop(1, 'rgba(190,205,225,0)'); c.fillStyle = a; c.fillRect(0, 0, W, H);
+      }
+      if (l.world?.id === 'venus') { c.globalAlpha = dark ? 0.16 : 0.45; for (let i = 0; i < 7; i++) { const tint = i % 2 ? '255,208,132' : '122,68,18', b = c.createRadialGradient(0, 0, 0, 0, 0, 1); b.addColorStop(0, `rgba(${tint},.8)`); b.addColorStop(1, `rgba(${tint},0)`); c.save(); c.translate(W * (0.5 + 0.45 * Math.sin(time * 0.012 + i * 2)), H * (0.04 + i * 0.075)); c.scale(W * 0.55, H * 0.075); c.fillStyle = b; c.beginPath(); c.arc(0, 0, 1, 0, 7); c.fill(); c.restore(); } c.globalAlpha = 1; }
       if (!l.world) earth(W * (0.5 + lean * 0.62), H * (0.13 + 0.42 * Math.abs(lean)), Math.max(9, H * 0.022), 1 - m.phase.lit, sunLeft);
 
-      // Distant hills
+      // A farther, fainter ridge, then nearer hills
+      if (look.sky) { c.globalAlpha = 0.45; c.fillStyle = dark ? '#160a07' : look.hills; c.beginPath(); c.moveTo(0, H); for (let x = 0; x <= W; x += 6) c.lineTo(x, Y(floor) - 6 - H * 0.075 - far.height(camS * 0.05 + x * 1.3 + 900) * 0.5); c.lineTo(W, H); c.fill(); c.globalAlpha = 1; }
       c.fillStyle = look.hills && !dark ? look.hills : dark ? '#0d0f13' : '#1d1c1b'; c.beginPath(); c.moveTo(0, H);
       const base = Y(floor) - 6;
       for (let x = 0; x <= W; x += 5) c.lineTo(x, base - H * 0.035 - far.height(camS * 0.12 + x * 2.2) * 0.35);
@@ -128,6 +168,7 @@
         c.fillStyle = `rgba(${tone.map(Math.round).join(',')},${alpha})`; c.fillRect(i * 3, Y(hs[i]) - 0.5, 3.2, depth);
       }
 
+      rocks(l, X, Y, W, scale, (v) => { const q = (look.tone ?? [232, 224, 210]).map((z) => Math.round(z * (dark ? v * 0.3 : v * 0.85))); return `rgb(${q.join(',')})`; }, sunLeft);
       if (l.spot !== null && !l.landed) {
         const x = X(l.spot), y = Y(l.terrain.height(l.spot));
         c.strokeStyle = '#e8574a'; c.lineWidth = 2; c.beginPath(); c.moveTo(x - 9, y - 22); c.lineTo(x, y - 8); c.lineTo(x + 9, y - 22); c.stroke();
@@ -146,7 +187,7 @@
       c.globalAlpha = 1;
       const k = Math.max(scale, 2.6);
       if (l.world?.sinks) bell(l, X, Y, k);
-      else if (l.landed && !l.landed.safe) { c.save(); c.globalAlpha = 0.9; l = { ...l, tilt: l.tilt + 1.2 * (l.landed.side < 0 ? -1 : 1) }; craft(l, X, Y, k, time); c.restore(); } else craft(l, X, Y, k, time);
+      else if (l.landed && !l.landed.safe) { c.save(); c.globalAlpha = 0.9; l = { ...l, tilt: l.tilt + 1.2 * (l.landed.side < 0 ? -1 : 1) }; (l.world ? ship : craft)(l, X, Y, k, time); c.restore(); } else (l.world ? ship : craft)(l, X, Y, k, time);
       if (scale < 2.6) { c.strokeStyle = 'rgba(232,227,214,.4)'; c.setLineDash([3, 5]); c.lineWidth = 1; c.beginPath(); c.moveTo(X(l.s), Y(l.h) + 6); c.lineTo(X(l.s), Y(floor)); c.stroke(); c.setLineDash([]); }
     }
     return { draw, reset() { camS = null; dust.length = 0; far = null; } };

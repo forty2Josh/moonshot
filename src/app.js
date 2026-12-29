@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   const M = globalThis.Moonshot, $ = (id) => document.getElementById(id);
-  const win = M.createWindow($('space')), ground = M.createGround($('ground'));
+  const win = M.createWindow($('space')), ground = M.createGround($('ground')), map = M.createMap($('map'));
   const DESTS = M.destinations ?? [];
   let flight = null, l = null, t = 0, running = false, paused = false, shown = 0, last = performance.now(), logState = '', textAt = 0, landMode = false;
   const held = new Set();
@@ -37,26 +37,56 @@
       flight = d ? await M.planetFlight(d, when(), (text) => { $('status').textContent = text; }) : M.moonFlight(when());
     } catch (err) { console.error(err); flight = null; }
     $('go').disabled = false;
-    if (!flight?.ok) { flight = null; $('status').textContent = 'No path found for that date. Try another one.'; return; }
+    if (!flight?.ok) { flight = null; cards(); $('status').textContent = 'No path found for that date. Try another one.'; return; }
     t = flight.t0;
     fill($('summary'), flight.summary);
     $('math').hidden = false;
     $('math').querySelector('div').innerHTML = flight.math.map(([a, b, c]) => `<h3>${a}</h3><code>${b}</code><p>${c}</p>`).join('');
     $('extra').innerHTML = flight.extra ?? '';
+    legs();
+    $('chart').hidden = false;
     $('look').innerHTML = (flight.looks ?? [['auto', 'Best view'], ['earth', 'Earth'], ['moon', 'The Moon'], ['ahead', 'Straight ahead']]).map(([v, n]) => `<option value="${v}">${n}</option>`).join('');
     $('status').textContent = flight.found ?? `Tried ${flight.tries.length} paths. This one gets there, and comes home by itself if the engine fails.`;
   });
 
+  // The trip, stretch by stretch, coloured as on the map
+  function legs() {
+    $('legs').innerHTML = (flight?.legs ?? []).map((x) => `<li><i data-c="${x.color}" data-w="${Math.min(100, 12 + x.g * 15)}"></i><span>${x.name}</span><span>${x.time}</span><span>${x.g ? `up to ${x.g.toFixed(1)} g` : 'no push'}</span></li>`).join('');
+    for (const i of $('legs').querySelectorAll('i')) { i.style.background = i.dataset.c; i.style.width = `${i.dataset.w}%`; }
+  }
+  // Before a trip is planned: where you could go, and what stands in the way
+  const CARDS = [['moon', 'The Moon', 'Been there. Twelve people have walked on it'], ['mercury', 'Mercury', 'Fuel'], ['venus', 'Venus', 'Heat on the ground'], ['mars', 'Mars', 'Weight you can land'], ['jupiter', 'Jupiter', 'Entry speed'], ['saturn', 'Saturn', 'Staying up'], ['uranus', 'Uranus', 'Staying up'], ['neptune', 'Neptune', 'Staying up']];
+  function cards() {
+    $('extra').innerHTML = `<h2>Where to?</h2><p>Real positions, real physics. Under each planet is the thing that most limits going there today.</p><button type="button" id="all">Watch all seven routes</button><div class="cards">${CARDS.map(([id, name, why]) => `<button type="button" data-go="${id}"><b class="ball ${id}"></b><strong>${name}</strong><span>${why}</span></button>`).join('')}</div>`;
+  }
+  // All seven trips at once, each on its own best dates
+  let tour = null;
+  async function showAll() {
+    const from = Number.isFinite(when()) ? when() : Date.now() / 1000;
+    reset(); $('go').disabled = true;
+    const list = [], ticket = (showAll.n = (showAll.n ?? 0) + 1);
+    try { for (const d of DESTS) { const f = await M.planetFlight(d, from, () => { $('status').textContent = `Planning ${list.length + 1} of ${DESTS.length}: ${d.name}…`; }); if (f.ok) list.push(f); } }
+    finally { $('go').disabled = false; }
+    if (ticket !== showAll.n || flight || !list.length) return;
+    tour = { list, at: 0, from: Math.min(...list.map((f) => f.trip.leave)) - 30 * 86400, to: Math.max(...list.map((f) => f.trip.leave + f.trip.days * 86400)) + 200 * 86400, still: matchMedia('(prefers-reduced-motion: reduce)').matches };
+    const day = (u) => new Date(u * 1000).toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+    $('status').textContent = 'Every ship leaves on its own cheapest date. Orange flares are engine burns, purple ones are braking in the air.';
+    $('extra').innerHTML = `<table class="routes"><thead><tr><th>To</th><th>Leave</th><th>Arrive</th><th>Burn</th><th>Limited by</th></tr></thead><tbody>${list.map((f) => `<tr><td><button type="button" data-go="${f.world.id}">${f.name}</button></td><td>${day(f.trip.leave)}</td><td>${day(f.trip.leave + f.trip.days * 86400)}</td><td>${(f.leaveBurn.dv + (f.stopBurn?.dv ?? 0)).toFixed(1)}</td><td>${f.limit[0]}</td></tr>`).join('')}</tbody></table><p>Burn is km/s from Earth orbit until arrival, landing not included.</p>`;
+    $('map').hidden = false; $('space').hidden = true;
+  }
+  $('extra').addEventListener('click', (e) => { if (e.target.id === 'all') { showAll(); return; } const b = e.target.closest('[data-go]'); if (!b) return; $('dest').value = b.dataset.go; hint(); $('setup').requestSubmit(); document.querySelector('.sheet').scrollTo?.({ top: 0 }); });
+
   function reset() {
+    tour = null;
     flight = l = null; running = paused = landMode = false; shown = 0; logState = '';
     held.clear();
     ground.reset();
-    for (const id of ['bar', 'launch', 'fly', 'ground', 'math', 'skip', 'take']) $(id).hidden = true;
+    for (const id of ['bar', 'launch', 'fly', 'ground', 'math', 'skip', 'take', 'map', 'chart']) $(id).hidden = true;
     $('space').hidden = false;
-    $('log').innerHTML = $('summary').innerHTML = $('extra').innerHTML = $('readouts').innerHTML = '';
+    $('log').innerHTML = $('summary').innerHTML = $('extra').innerHTML = $('readouts').innerHTML = $('legs').innerHTML = '';
     $('pause').textContent = 'Pause';
   }
-  const fill = (el, rows) => { el.innerHTML = rows.map(([a, b, warn]) => `<div${el.id === 'readouts' ? '' : ' style="display:contents"'}><dt>${a}</dt><dd${warn ? ' class="warn"' : ''}>${b}</dd></div>`).join(''); };
+  const fill = (el, rows) => { el.innerHTML = rows.map(([a, b, warn]) => `<div${el.id === 'readouts' ? '' : ' class="flat"'}><dt>${a}</dt><dd${warn ? ' class="warn"' : ''}>${b}</dd></div>`).join(''); };
 
   $('launch').addEventListener('click', () => { running = true; $('launch').hidden = true; $('bar').hidden = false; $('status').textContent = ''; $('next').focus({ preventScroll: true }); });
   $('pause').addEventListener('click', () => { paused = !paused; $('pause').textContent = paused ? 'Resume' : 'Pause'; });
@@ -157,7 +187,7 @@
     $('take').textContent = l && !l.auto ? 'Give it back to the computer' : 'Fly it myself';
     $('fly').hidden = !l || l.auto || !!l.landed;
     $('next').hidden = !!l && !l.auto;
-    $('lookbox').hidden = landMode;
+    $('lookbox').hidden = landMode && !flight.track;
   }
 
   function drawChart() {
@@ -184,16 +214,24 @@
     if (flight) {
       if (shown < 40) { shown = Math.min(40, shown + dt * 18); if (shown >= 40 && !running) $('launch').hidden = false; }
       if (running && !paused) advance(dt);
-      const low = !!l && (!!l.landed || (l.phase !== 'braking' && l.phase !== 'entry' && !l.high));
-      if (low !== landMode) { landMode = low; $('ground').hidden = !low; $('space').hidden = low; }
-      if (low) { ground.draw(l, flight, now / 1000, paused ? 0 : dt); $('label').textContent = ''; }
-      else { const v = flight.look(t, l, $('look').value || 'auto'); win?.draw(v); $('label').textContent = v.label ?? ''; }
+      const low = !!l && (!!l.landed || (l.phase !== 'braking' && l.phase !== 'entry' && !l.high)), look = $('look').value || 'auto', chart = !!flight.track && (look === 'map' || (look === 'auto' && !l && flight.wantsMap(t)));
+      landMode = low;
+      $('readouts').classList.toggle('over', chart); $('map').hidden = !chart; $('ground').hidden = chart || !low; $('space').hidden = chart || low;
+      if (chart) { map.draw(flight, t, l, dt); $('label').textContent = innerWidth < 700 ? '' : `To ${flight.name}${flight.trip.hohmann > 700 ? ', distances squeezed' : ', to scale'}. Drag to turn, scroll to zoom.`; }
+      else if (low) { ground.draw(l, flight, now / 1000, paused ? 0 : dt); $('label').textContent = ''; }
+      else { const v = flight.look(t, l, look === 'map' ? 'auto' : look); win?.draw(v); $('label').textContent = v.label ?? ''; }
       if (now - textAt > 90) { textAt = now; words(); drawChart(); }
+    } else if (tour) {
+      if (!document.hidden) tour.at = tour.still ? 1 : (tour.at + dt / 45) % 1.08;
+      const clock = tour.from + (tour.to - tour.from) * Math.min(1, tour.at) ** 2.2;
+      map.drawAll(tour.list, clock, dt); $('label').textContent = 'Distances squeezed. Drag to turn, scroll to zoom.';
+      $('clock').textContent = new Date(clock * 1000).toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' });
     } else { drawIdle(now); $('label').textContent = ''; }
     requestAnimationFrame(frame);
   }
   if (!win) $('label').textContent = 'This browser can’t draw the 3D view, but the flight still works.';
   hint();
+  cards();
   requestAnimationFrame(frame);
   // For tests and tinkering in the console
   M.app = { get flight() { return flight; }, get lander() { return l; }, get t() { return t; }, set t(v) { t = v; }, next };

@@ -44,3 +44,22 @@ for (const w of M.worlds) test(`${w.name}: comes down safely on different ground
     if (seed === 1) console.log(w.id, 'g', l.peakG.toFixed(1), 'rest h km', (l.h / 1000).toFixed(1), 'lowest', (low / 1000).toFixed(1), 'down', l.landed.down.toFixed(2), 'fuel t', (l.landed.fuel / 1000).toFixed(1));
   }
 });
+
+test('the burn leaving Earth ends at the right speed, and costs a little more than an instant one', () => {
+  for (const w of M.worlds) {
+    const t = trips[w.id], b = M.burnAway(M.PARK, t.vOut, M.MU_E, 450), [, x, y, u, v] = b.end;
+    assert.ok(Math.abs(Math.sqrt(u * u + v * v - (2 * M.MU_E) / Math.hypot(x, y)) - t.vOut) < 0.002, w.name);
+    assert.ok(b.dv > t.dv && b.dv < t.dv * 1.25, `${w.name}: ${b.dv} against ${t.dv}`);
+  }
+});
+
+test('braking at Mercury starts on the arrival path and ends in a circular orbit', () => {
+  const w = M.worlds[0], t = trips.mercury, r = w.R + 100, b = M.burnInto(r, t.vIn, w.mu, 370), [, x, y, u, v] = b.start, e = b.end;
+  assert.ok(Math.abs(Math.sqrt(u * u + v * v - (2 * w.mu) / Math.hypot(x, y)) - t.vIn) < 0.002);
+  assert.ok(Math.hypot(e[1], e[2]) - r < 1 && Math.abs(Math.hypot(e[3], e[4]) - Math.sqrt(w.mu / r)) < 0.001);
+  assert.ok(Math.min(...b.path.map((p) => Math.hypot(p[1], p[2]))) > w.R + 20, 'stays above the ground');
+  // Fly the recorded burn forwards: gravity and thrust must reproduce it
+  let s = b.start.slice(1, 5);
+  for (let q = 0; q < b.time - 1e-6; q += 0.5) { const h = Math.min(0.5, b.time - q), g = (M.during(b, q + h / 2)[5] * 9.80665) / 1000, f = ([x, y, u, v]) => { const d = Math.hypot(x, y) ** 3, m = Math.hypot(u, v); return [u, v, (-w.mu * x) / d - (g * u) / m, (-w.mu * y) / d - (g * v) / m]; }, k = f(s), m = f(s.map((a, i) => a + (k[i] * h) / 2)); s = s.map((a, i) => a + m[i] * h); }
+  assert.ok(Math.hypot(s[0] - e[1], s[1] - e[2]) < 25, `off by ${Math.hypot(s[0] - e[1], s[1] - e[2])} km`);
+});
