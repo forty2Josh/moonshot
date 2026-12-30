@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Moonshot: fly to the Moon and planets</title>
 <meta name="description" content="Plan a trip from Earth orbit to the Moon or any planet, from where they really are, and see what stands in the way.">
 <meta name="theme-color" content="#050506">
@@ -28,7 +28,7 @@
   <div id="bar" hidden>
     <button type="button" id="pause">Pause</button>
     <button type="button" id="next">Next event</button>
-    <label>Pace <select id="pace"><option value="0.4">Slow</option><option value="1" selected>Normal</option><option value="3">Fast</option></select></label>
+    <label id="pacebox">Pace <select id="pace"><option value="0.4">Slow</option><option value="1" selected>Normal</option><option value="3">Fast</option></select></label>
     <label id="lookbox">Look at <select id="look"></select></label>
     <button type="button" id="skip" hidden>Don’t brake, go home</button>
     <button type="button" id="take" hidden>Fly it myself</button>
@@ -63,6 +63,8 @@
 <script src="src/worlds.js"></script>
 <script src="src/burns.js"></script>
 <script src="src/fleet.js"></script>
+<script src="src/maps.js"></script>
+<script src="src/shaders.js"></script>
 <script src="src/window.js"></script>
 <script src="src/ground.js"></script>
 <script src="src/map.js"></script>

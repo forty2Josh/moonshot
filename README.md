@@ -8,9 +8,15 @@ Serve this folder and open it in a browser:
 
 Then go to http://localhost:8138. No build step, no dependencies. `npm test` runs the checks; `npm run fly` flies the Moon mission in the terminal.
 
+## The view
+
+Everything outside the window is drawn from scratch on the graphics card, with no image files: `src/shaders.js` holds the programs, `src/maps.js` the outlines of continents and the positions of bright stars, and `src/window.js` runs them. Craters have real height and cast shadows, air scatters sunlight along the line of sight, and Earth is turned and tilted correctly for the date. Coastlines are simplified, and small craters, clouds and faint stars are invented. For the last kilometre of a landing the view changes to the side. It needs WebGL 2; without it the flight still works, but the 3D view is blank.
+
+The page adapts to phones and tablets, upright or sideways.
+
 ## Putting it online
 
-`npm run build` copies the 22 files the site needs into `dist/`. It is a plain static site: no server code, no cookies, no tracking, and nothing loaded from other sites. `dist/_headers` sets strict security headers on hosts that read it, such as Cloudflare.
+`npm run build` copies the 24 files the site needs into `dist/`. It is a plain static site: no server code, no cookies, no tracking, and nothing loaded from other sites. `dist/_headers` sets strict security headers on hosts that read it, such as Cloudflare.
 
 To publish on Cloudflare, with a free account:
 

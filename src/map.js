@@ -121,7 +121,7 @@
 
     // Every route at once. `clock` is a date; each ship sets off and arrives on its own best dates
     function drawAll(flights, clock, dt) {
-      const d = Math.min(devicePixelRatio || 1, 2), W = canvas.clientWidth, H = canvas.clientHeight, small = W < 640;
+      const d = Math.min(devicePixelRatio || 1, 2), W = canvas.clientWidth, H = canvas.clientHeight, small = W < 640 || H < 430;
       if (canvas.width !== Math.round(W * d) || canvas.height !== Math.round(H * d)) { canvas.width = Math.round(W * d); canvas.height = Math.round(H * d); }
       c.setTransform(d, 0, 0, d, 0, 0);
       if (owner !== flights) { owner = flights; zoom = 1; pitch = 0.75; yaw = 0.6; drift = !still?.matches; }
@@ -146,7 +146,7 @@
     }
 
     function draw(f, t, l, dt) {
-      const d = Math.min(devicePixelRatio || 1, 2), W = canvas.clientWidth, H = canvas.clientHeight, small = W < 640;
+      const d = Math.min(devicePixelRatio || 1, 2), W = canvas.clientWidth, H = canvas.clientHeight, small = W < 640 || H < 430;
       if (canvas.width !== Math.round(W * d) || canvas.height !== Math.round(H * d)) { canvas.width = Math.round(W * d); canvas.height = Math.round(H * d); }
       c.setTransform(d, 0, 0, d, 0, 0);
       const { trip, world: w } = f, tArr = trip.days * DAY, before = f.supply && t <= -900 ? (f.pre = still?.matches ? 1 : Math.min(1, f.pre + dt / 9)) : 1, now = before < 1 ? (f.supply.leave - trip.leave) * (1 - before) : Math.max(0, Math.min(t, tArr)), outer = trip.hohmann > 700;
@@ -155,8 +155,8 @@
       if (owner !== f) { const m = f.path3[120]; owner = f; zoom = 1; pitch = 0.62; drift = !still?.matches; yaw = -Math.PI / 2 - Math.atan2(m[1], m[0]); }
       if (drift) yaw += dt * 0.012;
       const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), turn = (p) => { const x = p[0] * cy - p[1] * sy, y = p[0] * sy + p[1] * cy; return [x, y * sp + p[2] * cp, y * cp - p[2] * sp]; };
-      const pw = small ? (W - 36) / 2 : Math.min(262, W * 0.3), ph = small ? 128 : Math.min(214, (H - 130) / 2), cx = small ? W / 2 : (W - pw) / 2, cyy = small ? ph + 34 + (H - ph - 150) / 2 : H * 0.47;
-      const [size, ecc] = M.ORBITS[w.id][0], most = Math.max(...f.path3.map((p) => Math.hypot(...p)), Math.max(1, size * (1 + ecc)) * M.AU) * 1.04, k = Math.min(cx - 24, (small ? 0.62 : 0.72) * H) * zoom;
+      const side = H < 430 && W > 600, pw = side ? Math.min(210, W * 0.25) : small ? (W - 36) / 2 : Math.min(262, W * 0.3), ph = side ? Math.min(140, H * 0.5) : small ? 128 : Math.min(214, (H - 130) / 2), cx = small ? W / 2 : (W - pw) / 2, cyy = side ? H * 0.5 : small ? ph + 34 + (H - ph - 150) / 2 : H * 0.47;
+      const [size, ecc] = M.ORBITS[w.id][0], most = Math.max(...f.path3.map((p) => Math.hypot(...p)), Math.max(1, size * (1 + ecc)) * M.AU) * 1.04, k = Math.min(cx - 24 - (side ? pw : 0), (small ? 0.62 : 0.72) * H) * zoom;
       // For the outer planets distances are squeezed (square root), or Earth's orbit would vanish into the Sun
       const place = (p) => { const r = Math.hypot(...p), q = (outer ? Math.sqrt(r / most) : r / most) / (r || 1), [x, y, z] = turn(p), s = 1 / (1 + 0.22 * Math.max(-3, Math.min(3, z * q))); return [cx + x * q * k * s, cyy - y * q * k * s, z * q]; };
 
@@ -197,7 +197,7 @@
       if (t > 0 && t < tArr) pip(here[0], here[1]);
 
       // Close-ups
-      const ax = small ? 12 : W - pw - 16, ay = small ? 34 : 16, bx = small ? 24 + pw : ax, by = small ? 34 : 28 + ph, sh = small ? 16 : 26, vh = ph - 26 - sh - 20, dep = f.leaveBurn;
+      const ax = small ? 12 : W - pw - 16, ay = small ? 34 : 16, bx = side ? W - pw - 12 : small ? 24 + pw : ax, by = small ? 34 : 28 + ph, sh = small ? 16 : 26, vh = ph - 26 - sh - 20, dep = f.leaveBurn;
       const flat = (path) => thin(path, 90).map((p) => [p[1], p[2], p[5]]);
       f.runs1 ??= [{ kind: 'coast', pts: ring(M.PARK) }, { kind: 'coast', pts: Array.from({ length: 30 }, (_, i) => { const s = M.coast([dep.end[1], dep.end[2], 0], [dep.end[3], dep.end[4], 0], i * 60, M.MU_E).r; return [s[0], s[1], 0]; }) }, { kind: 'engine', fit: true, pts: flat(dep.path) }];
       panel(ax, ay, pw, ph, '1', small ? 'Leaving Earth' : `Leaving Earth: ${dep.dv.toFixed(2)} km/s burn`);

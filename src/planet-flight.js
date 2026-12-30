@@ -194,7 +194,7 @@
     if (stop) legs.push(['engine', 'Brake into orbit', stop.time, stop.peak], ['coast', `Orbit ${w.name}`, tDescent - tOrbit, 0]);
     const NAME = { air: 'Brake in the air', drift: w.floats ? 'Parachute, then balloon' : 'Parachute and drag plate', engine: 'Landing burn' };
     for (const kind of ['air', 'drift', 'engine']) { const q = track.filter((p) => p[4] === kind); if (q.length > 1) legs.push([kind, NAME[kind], q.at(-1)[0] - q[0][0], peaks[kind]]); }
-    const looks = [['auto', 'Best view'], ['map', 'Solar system map'], ['planet', w.name], ['earth', 'Earth'], ['ahead', 'Straight ahead']];
+    const looks = [['auto', 'Best view'], ['map', 'Solar system map'], ['planet', w.name], ['earth', 'Earth'], ['ahead', 'Out of the window']];
     const flight = {
       ok: true, name: w.name, world: w, trip, epoch: trip.leave, t0: -900, tDescent, site, phase: { lit: 0.5 }, events, math, extra, looks, model: M.descent, probe, budget: b, fleet, supply, ahead, pre: supply ? 0 : null,
       track, helio, flatEarth, flatPlanet: (t) => { if (t < tOrbit) return M.during(stop, t - tArr).slice(1, 3); const a = (TAU * (t - tOrbit)) / period; return [low * Math.cos(a), low * Math.sin(a)]; }, arc0, leaveBurn: go, stopBurn: stop, limit,
@@ -227,11 +227,13 @@
         const earth = what.includes('earth'), d = earth ? dE : dP, rad = earth ? R_E : R, s = earth ? e : p, here = scale(s.r, -1 / d);
         const shownAt = Math.min(d / rad, 120), c = scale(here, shownAt); // beyond 120 radii only the size on the sky matters, and the lens takes care of that
         const home = earth ? M.planetState('earth', trip.leave + t).r : M.planetState(w.id, trip.leave + t).r;
-        const body = earth ? { kind: KIND.earth, c, radius: R_E, axes: vec.spin(M.EARTH_POLE, TAU * ((day * 1.00273791 + 0.1) % 1)) } : { kind: w.kind, tint: w.tint, c, radius: R, axes: vec.spin(axis, TAU * (((trip.leave + t) / w.day) % 1)) };
+        const body = earth ? { kind: KIND.earth, c, radius: R_E, axes: M.earthAxes(trip.leave + t) } : { kind: w.kind, tint: w.tint, c, radius: R, axes: vec.spin(axis, TAU * (((trip.leave + t) / w.day) % 1)) };
         const bodies = [body];
         if (earth && dE < R_E * 110) { const q = M.moonPolar(trip.leave + t), a = q.lon * RAD, b2 = (q.lat ?? 0) * RAD, at = [q.dist * Math.cos(a) * Math.cos(b2), q.dist * Math.sin(a) * Math.cos(b2), q.dist * Math.sin(b2)]; bodies.push({ kind: KIND.moon, c: scale(diff(at, s.r), 1 / M.R_M), radius: M.R_M, axes: [-Math.cos(a), -Math.sin(a), 0, Math.sin(a), -Math.cos(a), 0, 0, 0, 1] }); }
-        const base = { bodies, sun: norm(scale(home, -1)), clouds: ((trip.leave + t) / 400000) % 50, glow: l ? Math.min(1, l.heat / Math.max(1, probe.peakHeat)) : 0 };
-        if (what.startsWith('low')) { const u = norm(s.r), f = norm(add(s.v, scale(u, -dot(s.v, u)))); return { ...base, ...M.horizonView(u, f, d, rad), label: `${num(Math.max(0, d - rad))} km above ${earth ? 'Earth' : w.name}` }; }
+        const push = l ? (l.throttle ?? 0) * 0.8 : t > 0 && t < go.time ? M.during(go, t)[5] : stop && t > tArr && t < tArr + stop.time ? M.during(stop, t - tArr)[5] : 0, km_ = l ? l.h / 1000 : Infinity;
+        const base = { bodies, sun: norm(scale(home, -1)), sunAt: size(home) / M.AU, scene: what, clouds: ((trip.leave + t) / 400000) % 50, glow: l ? Math.min(1, l.heat / Math.max(1, probe.peakHeat)) : 0, gas: w.floats ? [0.62, 0.36, 1] : [1, 0.42, 0.62],
+          burn: Math.min(1, push * 0.6), shake: Math.min(1, push * 0.25 + (l?.phase === 'entry' ? l.felt / 80 : 0)), fog: w.sinks ? Math.max(0, Math.min(1, (73 - km_) / 7)) : 0, fogColor: site.dark ? [0.05, 0.03, 0.015] : [0.62, 0.45, 0.2] };
+        if (what.startsWith('low')) { const u = norm(s.r), f = norm(add(s.v, scale(u, -dot(s.v, u)))); return { ...base, ...M.horizonView(u, f, d, rad), label: d - rad < 3 ? '' : `${num(d - rad)} km above ${earth ? 'Earth' : w.name}` }; }
         const view = M.trackView(c, w.id === 'saturn' && !earth ? 0.3 : 0.62), zoom = (view.zoom * d) / rad / shownAt;
         return { ...base, ...view, label: `${earth ? 'Earth' : w.name}, ${far(d - rad)} away${zoom > 1.6 ? `, through a ×${num(zoom > 1000 ? Math.round(zoom / 100) * 100 : Math.round(zoom))} telescope` : ''}` };
       },

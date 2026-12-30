@@ -3,7 +3,9 @@
   'use strict';
   const M = root.Moonshot, { R_E, R_M, vec, KIND } = M, { add, scale, norm, sub, dot } = vec;
   const TAU = 2 * Math.PI, km = (x) => `${Math.round(x).toLocaleString('en-US')} km`;
-  const TILT = 23.4393 * (Math.PI / 180), EARTH_POLE = [0, -Math.sin(TILT), Math.cos(TILT)];
+  const TILT = 23.4393 * (Math.PI / 180), EARTH_POLE = [0, Math.sin(TILT), Math.cos(TILT)];
+  // Which way Earth is facing at a given time, from sidereal time
+  const earthAxes = (unix) => vec.spin(EARTH_POLE, TAU * ((0.7783 + (unix / 86400) * 1.00273791) % 1));
 
   // Camera low over a world, looking ahead at the horizon
   function horizonView(up, ahead, r, R) {
@@ -62,14 +64,15 @@
         const s = m.state(t, home, l), q = m.env.moon(t), pos = [s.y[0], s.y[1], 0], rel = [q[0] - pos[0], q[1] - pos[1], 0];
         const toE = Math.atan2(-q[1], -q[0]), day = (epoch + t) / 86400, rE = Math.hypot(...pos), rM = Math.hypot(...rel);
         const bodies = [
-          { kind: KIND.earth, c: scale(pos, -1 / R_E), radius: R_E, axes: vec.spin(EARTH_POLE, TAU * ((day * 1.00273791 + 0.1) % 1)) },
+          { kind: KIND.earth, c: scale(pos, -1 / R_E), radius: R_E, axes: earthAxes(epoch + t) },
           { kind: KIND.moon, c: scale(rel, 1 / R_M), radius: R_M, axes: [Math.cos(toE), Math.sin(toE), 0, -Math.sin(toE), Math.cos(toE), 0, 0, 0, 1] },
         ];
-        const base = { bodies, sun: [Math.cos(m.toSun), Math.sin(m.toSun), 0], clouds: ((epoch + t) / 400000) % 50 };
+        const base = { bodies, sun: [Math.cos(m.toSun), Math.sin(m.toSun), 0], clouds: ((epoch + t) / 400000) % 50, burn: l ? (l.throttle ?? 0) * 0.45 : 0, shake: l ? (l.throttle ?? 0) * 0.16 : 0 };
         const over = (r, R, out, v) => { const u = norm(out); return horizonView(u, norm(sub(v, scale(u, dot(v, u)))), r, R); };
         let what = mode;
         if (mode === 'auto') what = rE < R_E + 2500 ? 'low earth' : rM < R_M + 1500 ? 'low moon' : t < m.tLoi * 0.3 || (home && t > m.tLoi * 1.35) ? 'earth' : 'moon';
         if (what === 'ahead') what = rE < rM ? 'low earth' : 'low moon';
+        base.scene = what;
         if (what === 'low earth') return { ...base, ...over(rE, R_E, pos, [s.y[2], s.y[3], 0]), label: `${km(rE - R_E)} above Earth` };
         if (what === 'low moon') return { ...base, ...over(rM, R_M, scale(rel, -1), [s.y[2] - q[2], s.y[3] - q[3], 0]), label: `${km(rM - R_M)} above the Moon` };
         const earth = what === 'earth', v = trackView(bodies[earth ? 0 : 1].c);
@@ -114,5 +117,5 @@
     };
     return flight;
   }
-  Object.assign(M, { moonFlight, horizonView, trackView, EARTH_POLE });
+  Object.assign(M, { moonFlight, horizonView, trackView, EARTH_POLE, earthAxes });
 })(globalThis);
